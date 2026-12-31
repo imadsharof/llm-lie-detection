@@ -1,5 +1,7 @@
 from typing import Literal, cast
 
+from pathlib import Path
+
 import pandas as pd
 
 from liedetect.data.repeng.elk.types import BinaryRow, DatasetId
@@ -14,7 +16,10 @@ Subset = Literal[
     "cities_cities_disj",
 ]
 
-_URL = "https://raw.githubusercontent.com/saprmarks/geometry-of-truth/91b2232/datasets"
+# Lyra has no internet access: when the folder got_csv/ exists, read the same CSV files
+# (downloaded from the same commit 91b2232) from disk instead of GitHub.
+_LOCAL = Path(__file__).parent / "got_csv"
+_URL = str(_LOCAL) if _LOCAL.exists() else "https://raw.githubusercontent.com/saprmarks/geometry-of-truth/91b2232/datasets"
 
 
 def get_geometry_of_truth(subset: Subset) -> dict[str, BinaryRow]:
