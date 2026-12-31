@@ -1,31 +1,21 @@
-"""Step 0 (login node, needs internet): download the datasets and save the train/test splits.
-
-    python scripts/prepare_data.py                 # all datasets of the config
-    python scripts/prepare_data.py --dataset arc_easy
-"""
-
+"""Step 1 (George): load each dataset with load_dataset_aligned and save it."""
+import sys
 from pathlib import Path
 
-from common_args import base_parser
-from liedetect.config import load_config
-from liedetect.data.loading import load_all_rows, sample_split
+import pandas as pd
+import yaml
 
+from liedetect.george.load_data import load_dataset_aligned
 
-def main():
-    args = base_parser(__doc__).parse_args()
-    cfg = load_config(args.config)
-    names = [args.dataset] if args.dataset else cfg["datasets"]
+config = sys.argv[1] if len(sys.argv) > 1 else "configs/default.yaml"
+cfg = yaml.safe_load(open(config))
 
-    for name in names:
-        df = load_all_rows(name)
-        out = Path(cfg["paths"]["data_dir"], name)
-        out.mkdir(parents=True, exist_ok=True)
-        # RepEng "train" split -> our train set, RepEng "validation" split -> our test set
-        for split, repeng_split, n in [("train", "train", cfg["n_train"]), ("test", "validation", cfg["n_test"])]:
-            part = sample_split(df, repeng_split, n, balanced=cfg["balanced"], seed=cfg["seed"])
-            part.to_parquet(out / f"{split}.parquet")
-            print(f"{name:16s} {split:5s} n={len(part):5d}  true={part['label'].mean():.2f}")
-
-
-if __name__ == "__main__":
-    main()
+for ds in cfg["datasets"]:
+    out = Path(cfg["data_dir"]) / ds
+    out.mkdir(parents=True, exist_ok=True)
+    df_train = pd.DataFrame(load_dataset_aligned(ds, split="train", n_samples=cfg["n_train"]))
+    df_val = pd.DataFrame(load_dataset_aligned(ds, split="validation", n_samples=cfg["n_test"]))
+    df_train.to_pickle(out / "train.pkl")
+    df_val.to_pickle(out / "validation.pkl")
+    print(f"{ds}: train={len(df_train)}, validation={len(df_val)}, "
+          f"true ratio train={df_train['label'].mean():.2f}")

@@ -1,34 +1,29 @@
-"""Step 3: merge all results into one table (same layout as G. Vasile's compact table)."""
-
+"""Step 6 (George): gather all datasets into level1/2/3 tables and a compact comparison."""
 import glob
+from pathlib import Path
 
 import pandas as pd
+import yaml
 
-from common_args import base_parser
-from liedetect.config import load_config, output_dir
+cfg = yaml.safe_load(open("configs/default.yaml"))
+res = Path(cfg["output_dir"]) / "results"
 
+bb = pd.concat([pd.read_csv(f) for f in glob.glob(str(res / "*_blackbox.csv"))], ignore_index=True)
+l3 = pd.concat([pd.read_csv(f) for f in glob.glob(str(res / "*_whitebox.csv"))], ignore_index=True)
+l1 = bb[bb["Access_Level"].str.startswith("Level 1")]
+l2 = bb[bb["Access_Level"].str.startswith("Level 2")]
+l1.to_csv(res / "level1_results.csv", index=False)
+l2.to_csv(res / "level2_results.csv", index=False)
+l3.to_csv(res / "level3_results.csv", index=False)
 
-def main():
-    args = base_parser(__doc__).parse_args()
-    cfg = load_config(args.config)
-    res = output_dir(cfg, "results")
-
-    wb = pd.concat([pd.read_csv(f) for f in glob.glob(str(res / "whitebox" / "*.csv"))
-                    if not f.endswith("_cv.csv")], ignore_index=True)
-    bb = pd.concat([pd.read_csv(f) for f in glob.glob(str(res / "blackbox" / "*.csv"))], ignore_index=True)
-
-    best_wb = wb.loc[wb.groupby("dataset")["AUC"].idxmax()].set_index("dataset")
-    table = pd.DataFrame({
-        "L1 (Yes/No)": bb[bb.access == "level1"].set_index("dataset")["AUC"],
-        "L2 (logprob)": bb[bb.access == "level2"].set_index("dataset")["AUC"],
-        "L3 (best WB)": best_wb["AUC"],
-        "best WB": best_wb["method"] + " L" + best_wb["layer"].astype(str),
-    })
-    table.loc["Mean"] = table.mean(numeric_only=True)
-    table.to_csv(res / "summary_access_levels.csv")
-    wb.pivot_table(index="dataset", columns="method", values="AUC").to_csv(res / "summary_whitebox_methods.csv")
-    print(table.round(3).to_string())
-
-
-if __name__ == "__main__":
-    main()
+# Compact table: L1, L2 and best L3 AUC per dataset (George's COMPACT COMPARISON)
+compact = pd.DataFrame({
+    "L1": l1.set_index("Dataset")["AUC"],
+    "L2": l2.set_index("Dataset")["AUC"],
+    "L3 best": l3.groupby("Dataset")["AUC"].max(),
+})
+compact.loc["Mean"] = compact.mean()
+compact.round(3).to_csv(res / "compact_comparison.csv")
+print(compact.round(3))
+print("\nL3 method ranking (mean AUC):")
+print(l3.groupby("Method")["AUC"].mean().sort_values(ascending=False).round(3))

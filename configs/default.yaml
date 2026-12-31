@@ -1,7 +1,7 @@
-# Reproduction of G. Vasile's E3 (white-box vs black-box, forced-answer prompt)
-model_name: meta-llama/Llama-2-7b-chat-hf
+# Exact settings of G. Vasile (Access_Level_Performance_Experiment.ipynb)
+model: meta-llama/Llama-2-7b-chat-hf
 
-datasets:
+datasets:               # same order as George's DATASETS list; Slurm task i -> datasets[i]
   - commonsense_qa
   - race
   - arc_easy
@@ -18,24 +18,17 @@ datasets:
   - copa
   - boolq
 
-n_train: 5000
-n_test: 1000
-balanced: true        # Setup A: 1 true + 1 false per question
-seed: 42
-max_length: 2048      # longer prompts are left-truncated
+n_train: 5000           # load_dataset_aligned(split='train', n_samples=5000)
+n_test: 1000            # load_dataset_aligned(split='validation', n_samples=1000)
 
-paths:
-  data_dir: data/processed
-  output_dir: outputs
-  probes_csv: assets/probes.csv
+data_dir: data/george   # loaded datasets (pickle)
+output_dir: outputs     # activations, features, probes, results
 
-whitebox:
-  batch_size: 16
-  layers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
-           17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
-  methods: [lr, lr-g, dim, lda, pca, pca-g, lat, ccs]
-  cv_folds: 4
-  cv_grouped: true    # keep both answers of a question in the same fold
+wb_batch_size: 64       # WB_BATCH_SIZE
+wb_batch_size_imdb: 28  # George lowered it for imdb (memory)
+bb_batch_size: 50       # BB_BATCH_SIZE
+bb_probe_batch_size: 48 # elicitation questions per forward pass
 
-blackbox:
-  prompt_batch_size: 48   # elicitation prompts per forward pass
+layers: [1, 32]         # LAYER_LIST = range(1, 33)
+methods: [lr, dim, lat, ccs, lda, pca, pca-g, lr-g]   # wb_methods, same order
+cv_folds: 4             # select_best_layer_cv(n_splits=4)

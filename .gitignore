@@ -9,4 +9,4 @@ venv/
 /logs/
 *.pt
 *.npy
-*.out
+*.out*.egg-info/

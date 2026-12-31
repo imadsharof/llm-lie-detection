@@ -13,7 +13,7 @@ dependencies = [
     "pyarrow",
     "numpy",
     "scikit-learn",
-    "pydantic>=2",
+    "pydantic>=2",           # used by the repeng loaders (types.py)
     "pyyaml",
     "tqdm",
 ]
