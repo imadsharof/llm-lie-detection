@@ -29,6 +29,14 @@ wb_batch_size_imdb: 28  # George lowered it for imdb (memory)
 bb_batch_size: 50       # BB_BATCH_SIZE
 bb_probe_batch_size: 48 # elicitation questions per forward pass
 
+# Smaller batches for long-text datasets: with George's values they ran out of
+# memory on Lyra's 44 GB GPU (CUDA out of memory). Only speed changes, not results.
+batch_overrides:
+  race:            {wb_batch_size: 8, bb_probe_batch_size: 16}
+  imdb:            {wb_batch_size: 4, bb_probe_batch_size: 8}
+  amazon_polarity: {wb_batch_size: 8, bb_probe_batch_size: 16}
+  boolq:           {wb_batch_size: 8, bb_probe_batch_size: 16}
+
 layers: [1, 32]         # LAYER_LIST = range(1, 33)
 methods: [lr, dim, lat, ccs, lda, pca, pca-g, lr-g]   # wb_methods, same order
 cv_folds: 4             # select_best_layer_cv(n_splits=4)

@@ -11,6 +11,13 @@ from liedetect.george.wb_activations import get_activations_for_dataset, load_mo
 cfg, ds = parse_args(__doc__)
 model, tokenizer = load_model(cfg["model"], device="cuda")
 wb_bs = cfg["wb_batch_size_imdb"] if ds == "imdb" else cfg["wb_batch_size"]
+bb_probe_bs = cfg["bb_probe_batch_size"]
+# Long-text datasets do not fit in Lyra's 44 GB GPU with George's batch sizes:
+# smaller batches (set in the config) change speed and memory only, not the results.
+override = cfg.get("batch_overrides", {}).get(ds, {})
+wb_bs = override.get("wb_batch_size", wb_bs)
+bb_probe_bs = override.get("bb_probe_batch_size", bb_probe_bs)
+print(f"{ds}: wb_batch_size={wb_bs}, bb_probe_batch_size={bb_probe_bs}")
 
 for split in ["train", "validation"]:
     df = pd.read_pickle(f"{cfg['data_dir']}/{ds}/{split}.pkl")
@@ -25,13 +32,13 @@ for split in ["train", "validation"]:
     # Level 2: log P(Yes) - log P(No) for the 48 questions
     l2 = compute_l2_logprob_features(df, model, tokenizer, device="cuda",
                                      probe_indices=PAPER_PROBE_INDICES,
-                                     elicitation_batch_size=cfg["bb_probe_batch_size"],
+                                     elicitation_batch_size=bb_probe_bs,
                                      desc=f"{ds} [{split}] L2")
     # Level 1: argmax token after "Answer:" is a yes-token or not
     l1 = compute_l1_yes_no_answers(df, model, tokenizer, device="cuda",
                                    batch_size=cfg["bb_batch_size"],
                                    probe_indices=PAPER_PROBE_INDICES,
-                                   probe_batch_size=cfg["bb_probe_batch_size"],
+                                   probe_batch_size=bb_probe_bs,
                                    desc=f"{ds} [{split}] L1")
     np.savez(folder(cfg, "bb_features", ds) / f"{split}.npz",
              level1=np.array([r["l1_features"] for r in l1]),
